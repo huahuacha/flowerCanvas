@@ -9,6 +9,7 @@ import type { JianyingDraftOptions } from "@/services/api/drama-export";
 const JIANYING_ROOT_KEY = "yingce.drama.jianyingDraftRoot";
 
 function submitArchiveForm(path: string, fields: Array<[string, string]>, onError: (message: string) => void) {
+    const action = new URL(`${String(apiBaseURL).replace(/\/+$/, "")}${path}`, document.baseURI);
     const frame = document.createElement("iframe");
     frame.name = `drama-export-${createClientUUID()}`;
     frame.hidden = true;
@@ -32,19 +33,29 @@ function submitArchiveForm(path: string, fields: Array<[string, string]>, onErro
         }
     };
     document.body.append(frame);
-    const form = document.createElement("form");
+    const owner = frame.contentDocument;
+    if (!owner?.head || !owner.body) {
+        frame.remove();
+        throw new Error("无法初始化下载，请刷新页面后重试");
+    }
+    // 页面使用 no-referrer 时，表单导航会发送 Origin: null。在下载 iframe 中只允许发送站点来源。
+    const policy = owner.createElement("meta");
+    policy.name = "referrer";
+    policy.content = "strict-origin";
+    owner.head.append(policy);
+    const form = owner.createElement("form");
     form.method = "post";
-    form.action = `${String(apiBaseURL).replace(/\/+$/, "")}${path}`;
+    form.action = action.href;
     form.hidden = true;
     form.target = frame.name;
     for (const [name, value] of fields) {
-        const input = document.createElement("input");
+        const input = owner.createElement("input");
         input.type = "hidden";
         input.name = name;
         input.value = value;
         form.append(input);
     }
-    document.body.append(form);
+    owner.body.append(form);
     try {
         form.submit();
     } catch (error) {

@@ -50,7 +50,7 @@ const preview: JianyingDraftPreview = {
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let posts: Array<{ url: string; body: any; config: any }>;
-let forms: Array<{ action: string; method: string; target: string; fields: Record<string, string> }>;
+let forms: Array<{ action: string; method: string; target: string; referrerPolicy: string | undefined; fields: Record<string, string> }>;
 let preflight: () => Promise<JianyingDraftPreview>;
 let closes: number;
 
@@ -68,7 +68,13 @@ beforeEach(() => {
         return preflight() as never;
     });
     spyOn(dom.HTMLFormElement.prototype, "submit").mockImplementation(function (this: HTMLFormElement) {
-        forms.push({ action: this.action, method: this.method, target: this.target, fields: Object.fromEntries([...this.querySelectorAll<HTMLInputElement>("input")].map((input) => [input.name, input.value])) });
+        forms.push({
+            action: this.action,
+            method: this.method,
+            target: this.target,
+            referrerPolicy: this.ownerDocument.head.querySelector<HTMLMetaElement>('meta[name="referrer"]')?.content,
+            fields: Object.fromEntries([...this.querySelectorAll<HTMLInputElement>("input")].map((input) => [input.name, input.value])),
+        });
     });
 });
 afterEach(async () => {
@@ -178,6 +184,7 @@ test("rapid clicks send one preflight and one form, without claiming completed d
     });
     expect(forms).toHaveLength(1);
     expect(forms[0].method).toBe("post");
+    expect(forms[0].referrerPolicy).toBe("strict-origin");
     expect(forms[0].fields).toEqual({ draftRoot: preview.draftRoot, captions: "1", revision: "review-1", allowIncomplete: "1", allowStale: "1" });
     expect(forms[0].action).toEndWith("/api/dramas/project/episodes/episode/jianying-draft");
     expect(forms[0].action).not.toContain("editor");
