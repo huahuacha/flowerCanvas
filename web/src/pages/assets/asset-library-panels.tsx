@@ -5,6 +5,7 @@ import { Box, CheckCheck, Clapperboard, Copy, Download, FileText, FileUp, Link2,
 import { useTranslation } from "react-i18next";
 import { AudioPlayButton, CharacterAssetCover } from "@/components/assets/asset-rich-cover";
 import { CachedResourceImage } from "@/components/cached-resource-image";
+import { CanvasImagePreview } from "@/components/canvas/canvas-image-preview";
 import { StatusBadge } from "@/components/ui/base/badges";
 import { useCopyText } from "@/hooks/use-copy-text";
 import { currentLocale } from "@/i18n";
@@ -458,59 +459,64 @@ function ArkArchiveSection({ asset, progress, onCertify, onManage }: { asset: Li
 export function AssetImageZoom({ asset }: { asset: LibraryAsset & { kind: "image" } }) {
     const [scale, setScale] = useState(1);
     const [offset, setOffset] = useState({ x: 0, y: 0 });
+    const [previewOpen, setPreviewOpen] = useState(false);
     const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+    const src = asset.data.dataUrl || asset.coverUrl;
     const reset = () => {
         setScale(1);
         setOffset({ x: 0, y: 0 });
     };
     return (
-        <div
-            className="asset-zoom-viewer"
-            onWheel={(event) => {
-                event.preventDefault();
-                setScale((value) => Math.min(4, Math.max(0.25, value * (event.deltaY < 0 ? 1.12 : 0.89))));
-            }}
-            onPointerDown={(event) => {
-                if (scale <= 1) return;
-                event.currentTarget.setPointerCapture(event.pointerId);
-                dragRef.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y };
-            }}
-            onPointerMove={(event) => {
-                const drag = dragRef.current;
-                if (!drag) return;
-                setOffset({ x: drag.ox + event.clientX - drag.x, y: drag.oy + event.clientY - drag.y });
-            }}
-            onPointerUp={() => {
-                dragRef.current = null;
-            }}
-            onPointerCancel={() => {
-                dragRef.current = null;
-            }}
-        >
-            <CachedResourceImage
-                storageKey={asset.data.storageKey}
-                src={asset.data.dataUrl || asset.coverUrl}
-                alt={asset.title}
-                eager
-                decoding="async"
-                className="asset-archive-preview-media asset-zoom-image"
-                style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
-            />
-            <div className="asset-zoom-controls" data-canvas-no-zoom>
-                <button type="button" title="缩小" aria-label="缩小" onClick={() => setScale((value) => Math.max(0.25, value / 1.25))}>
-                    <ZoomOut className="size-4" />
-                </button>
-                <button type="button" title="恢复适应" aria-label="恢复适应" onClick={reset}>
-                    {Math.round(scale * 100)}%
-                </button>
-                <button type="button" title="放大" aria-label="放大" onClick={() => setScale((value) => Math.min(4, value * 1.25))}>
-                    <ZoomIn className="size-4" />
-                </button>
-                <button type="button" title="查看原图尺寸" aria-label="查看原图尺寸" onClick={() => setScale(1)}>
-                    <Maximize2 className="size-4" />
-                </button>
+        <>
+            <div
+                className="asset-zoom-viewer"
+                onWheel={(event) => {
+                    event.preventDefault();
+                    setScale((value) => Math.min(4, Math.max(0.25, value * (event.deltaY < 0 ? 1.12 : 0.89))));
+                }}
+                onPointerDown={(event) => {
+                    if (scale <= 1) return;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    dragRef.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y };
+                }}
+                onPointerMove={(event) => {
+                    const drag = dragRef.current;
+                    if (!drag) return;
+                    setOffset({ x: drag.ox + event.clientX - drag.x, y: drag.oy + event.clientY - drag.y });
+                }}
+                onPointerUp={() => {
+                    dragRef.current = null;
+                }}
+                onPointerCancel={() => {
+                    dragRef.current = null;
+                }}
+            >
+                <CachedResourceImage
+                    storageKey={asset.data.storageKey}
+                    src={src}
+                    alt={asset.title}
+                    eager
+                    decoding="async"
+                    className="asset-archive-preview-media asset-zoom-image"
+                    style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
+                />
+                <div className="asset-zoom-controls" data-canvas-no-zoom onPointerDown={(event) => event.stopPropagation()}>
+                    <button type="button" title="缩小" aria-label="缩小" onClick={() => setScale((value) => Math.max(0.25, value / 1.25))}>
+                        <ZoomOut className="size-4" />
+                    </button>
+                    <button type="button" title="恢复适应" aria-label="恢复适应" onClick={reset}>
+                        {Math.round(scale * 100)}%
+                    </button>
+                    <button type="button" title="放大" aria-label="放大" onClick={() => setScale((value) => Math.min(4, value * 1.25))}>
+                        <ZoomIn className="size-4" />
+                    </button>
+                    <button type="button" title="查看大图" aria-label="查看大图" aria-haspopup="dialog" onClick={() => setPreviewOpen(true)}>
+                        <Maximize2 className="size-4" />
+                    </button>
+                </div>
             </div>
-        </div>
+            {previewOpen ? <CanvasImagePreview src={src} storageKey={asset.data.storageKey} alt={asset.title} onClose={() => setPreviewOpen(false)} /> : null}
+        </>
     );
 }
 

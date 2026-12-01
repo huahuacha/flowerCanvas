@@ -52,13 +52,17 @@ func (s *Service) AdminUsers(actor *model.User, query AdminListQuery) (*AdminUse
 		return nil, err
 	}
 	page, limit := normalizeAdminPage(query.Page, query.Limit)
-	users, total, err := s.repo.AdminUsers(query.Keyword, model.UserRole(query.Type), model.UserStatus(query.Status), strings.ToLower(strings.TrimSpace(query.Group)), limit, (page-1)*limit)
+	users, total, err := s.repo.AdminUsers(query.Keyword, model.UserRole(query.Type), model.UserStatus(query.Status), strings.ToLower(strings.TrimSpace(query.Group)), query.Team, limit, (page-1)*limit)
 	if err != nil {
 		return nil, err
 	}
 	userIDs := make([]string, 0, len(users))
 	for _, user := range users {
 		userIDs = append(userIDs, user.ID)
+	}
+	teamNames, err := s.repo.AdminUserTeamNames(userIDs)
+	if err != nil {
+		return nil, err
 	}
 	accounts, err := s.repo.CreditAccounts(userIDs)
 	if err != nil {
@@ -77,7 +81,7 @@ func (s *Service) AdminUsers(actor *model.User, query AdminListQuery) (*AdminUse
 		account := accountByUserID[user.ID]
 		total := totals[user.ID]
 		result = append(result, AdminUser{
-			User:                  user,
+			User: user, TeamNames: teamNames[user.ID],
 			AvailableMicrocredits: account.AvailableMicrocredits, ReservedMicrocredits: account.ReservedMicrocredits,
 			RechargedMicrocredits: total.RechargedMicrocredits, ConsumedMicrocredits: total.ConsumedMicrocredits,
 		})

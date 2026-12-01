@@ -57,6 +57,7 @@ export function createUserColumns({
                         <IdentityProviderBadge user={user} />
                     </div>
                     <div className="truncate text-xs text-foreground/45">@{user.username}</div>
+                    {!!user.teamNames?.length && <div className="text-xs text-foreground/65">所属团队：{user.teamNames.join("、")}</div>}
                 </div>
             ),
         },

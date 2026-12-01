@@ -664,6 +664,7 @@ Token 报价的 `estimated` 为 `true`，`quantity` 是预留 Token 数。`inten
 | PATCH | `/api/admin/user-groups/:id` | 更新分组，请求体同上；`code` 与原值不同时拒绝 |
 | DELETE | `/api/admin/user-groups/:id` | 删除分组；`default` 和仍有用户的分组拒绝 |
 | GET | `/api/admin/users?group=vip` | 按分组筛选用户，`group=default` 同时匹配未分组用户 |
+| GET | `/api/admin/users?team=any` | `team` 支持 `any`（有团队）、`none`（无团队）或具体团队 ID。按有效成员关系筛选后分页，有团队的用户返回 `teamNames` 名称数组。 |
 | PATCH | `/api/admin/users/:id` | 增加可选 `userGroup`；省略表示不修改 |
 | POST | `/api/admin/users` | 增加可选 `userGroup`，默认 `default` |
 

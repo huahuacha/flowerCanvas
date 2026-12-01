@@ -38,6 +38,8 @@
 
 样片升清仅传 draft_task_id 与 1080p，普通时长/声音等字段省略。平台负责样片归属和上游账号绑定。修改模型后请检查可用能力。真实上游生成与升清对账尚未验证。
 
+短剧按 `content` 中 `reference_image` 的实际顺序使用 `@图片1`、`@图片2` 等引用。续接段同时使用上一段尾帧和其他参考图时，尾帧作为第一张参考图；只有尾帧时沿用首帧输入。
+
 <!-- YINGCE_MANIFEST_CONTRACT_START -->
 ## Manifest 完整接口定义
 
@@ -46,7 +48,7 @@
   "apiVersion": "yingce.plugin/v2",
   "id": "lumi-ark-video",
   "name": "Lumi 视频（火山兼容）",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Local integration",
   "description": "通过 New API 平台调用 Lumi Seedance；独立协议，不改变原火山适配。",
   "permissions": [
@@ -1542,6 +1544,11 @@
             "error.code"
           ],
           "resultEphemeral": true
+        },
+        "videoReferences": {
+          "layout": "content",
+          "token": "@图片{n}",
+          "dramaTailFrame": "reference-image"
         }
       }
     ]

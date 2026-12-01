@@ -26,6 +26,7 @@ func TestDramaVideoProviderContinuity(t *testing.T) {
 		{"dashscope-minimax-video", "MiniMax/MiniMax-H3", "768P", "reference_image", "参考图1作为", "参考图2中的"},
 		{"dashscope-wan3-video", "wan3.0-video-prime", "720p", "reference_image", "参考图1作为", "参考图2中的"},
 		{"volcengine-ark-seedance-25", "doubao-seedance-2-5-260628", "720p", "reference_image", "参考图1作为", "参考图2中的"},
+		{"lumi-ark-video", "seedance-2.5", "720p", "reference_image", "@图片1作为", "@图片2中的"},
 	} {
 		t.Run(test.model, func(t *testing.T) {
 			video := dramaVideoFixture()
@@ -55,6 +56,7 @@ func TestDramaVideoProviderContinuity(t *testing.T) {
 			input.ReferenceImages[0].URL = "https://media.example/tail.png"
 			input.ReferenceImages[1].URL = "https://media.example/actor.png"
 			request := protocolRequestFromInput(input)
+			request.Extra["idempotencyKey"] = "drama-reference-test"
 			spec := buildDramaReferenceSpec(t, input, request)
 			if err := compileDramaReferenceRequest(input, request, &spec, test.provider); err != nil {
 				t.Fatal(err)
@@ -62,7 +64,7 @@ func TestDramaVideoProviderContinuity(t *testing.T) {
 			body := spec.Body.(map[string]any)
 			var prompt string
 			var media []any
-			if test.provider == "kling-v4-official" || test.provider == "volcengine-ark-seedance-25" {
+			if test.provider == "kling-v4-official" || test.provider == "volcengine-ark-seedance-25" || test.provider == "lumi-ark-video" {
 				key := "content"
 				if test.provider == "kling-v4-official" {
 					key = "contents"
@@ -107,7 +109,9 @@ func TestDramaVideoProviderContinuity(t *testing.T) {
 			input.ReferenceImages[0].Role = "first_frame"
 			input.Metadata = map[string]any{"videoEditOperation": preview.Operation}
 			input.Prompt = preview.bindVideoReferences(input.Metadata) + "人物起身。"
-			spec = buildDramaReferenceSpec(t, input, protocolRequestFromInput(input))
+			request = protocolRequestFromInput(input)
+			request.Extra["idempotencyKey"] = "drama-tail-test"
+			spec = buildDramaReferenceSpec(t, input, request)
 			if test.provider == "volcengine-ark-seedance-25" && spec.Body.(map[string]any)["ratio"] != "adaptive" {
 				t.Fatalf("Seedance must follow the actual tail image ratio: %v", spec.Body)
 			}

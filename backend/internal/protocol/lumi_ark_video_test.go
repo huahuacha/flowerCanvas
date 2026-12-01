@@ -32,6 +32,33 @@ func TestLumiVideoRequestContract(t *testing.T) {
 	}
 }
 
+func TestLumiVideoReferenceNumbering(t *testing.T) {
+	adapter := officialPackageAdapter(t, "lumi-ark-video.yingce-plugin", "lumi-ark-video")
+	request := GenerationRequest{
+		Model: "seedance-2.5", Prompt: "参考图1中的人走向参考图2中的车。",
+		Images: []MediaReference{
+			{ID: "car", URL: "https://example.com/car.png", Order: 2},
+			{ID: "actor", URL: "https://example.com/actor.png", Order: 1},
+		},
+		Extra: map[string]any{"idempotencyKey": "reference-order"},
+	}
+	rule := adapter.Metadata().VideoReferences
+	if err := rule.CheckNumbering("lumi-ark-video", request.Model); err != nil {
+		t.Fatal(err)
+	}
+	spec, err := adapter.BuildCreate(context.Background(), RequestContext{Request: request})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound, err := rule.Bind(request, &spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound.Tokens["actor"] != "@图片1" || bound.Tokens["car"] != "@图片2" {
+		t.Fatalf("reference numbering must follow the request content order: %+v", bound.Tokens)
+	}
+}
+
 func TestLumiVideoModes(t *testing.T) {
 	a := officialPackageAdapter(t, "lumi-ark-video.yingce-plugin", "lumi-ark-video")
 	tests := []struct {

@@ -75,10 +75,37 @@ func (r *Repository) TotalCreditBalance() (int64, error) {
 }
 
 // group 为空表示不过滤；default 分组同时匹配未分配分组（空编码）的用户。
-func (r *Repository) AdminUsers(keyword string, role model.UserRole, status model.UserStatus, group string, limit int, offset int) ([]model.User, int64, error) {
+func (r *Repository) AdminUserTeamNames(userIDs []string) (map[string][]string, error) {
+	names := make(map[string][]string)
+	if len(userIDs) == 0 {
+		return names, nil
+	}
+	var rows []struct{ UserID, Name string }
+	err := r.db.Table("team_memberships m").Select("m.user_id, t.name").
+		Joins("JOIN teams t ON t.id = m.team_id").
+		Where("m.user_id IN ? AND m.status = ?", userIDs, model.TeamActive).
+		Order("t.name, t.id").Scan(&rows).Error
+	for _, row := range rows {
+		names[row.UserID] = append(names[row.UserID], row.Name)
+	}
+	return names, err
+}
+
+func (r *Repository) AdminUsers(keyword string, role model.UserRole, status model.UserStatus, group, team string, limit int, offset int) ([]model.User, int64, error) {
 	var users []model.User
 	var total int64
 	query := r.db.Model(&model.User{})
+	if team != "" {
+		members := r.db.Model(&model.TeamMembership{}).Select("1").Where("user_id = users.id AND status = ?", model.TeamActive)
+		if team == "none" {
+			query = query.Where("NOT EXISTS (?)", members)
+		} else {
+			if team != "any" {
+				members = members.Where("team_id = ?", team)
+			}
+			query = query.Where("EXISTS (?)", members)
+		}
+	}
 	if value := strings.TrimSpace(group); value == model.DefaultUserGroupCode {
 		query = query.Where("user_group = ? OR user_group = ''", value)
 	} else if value != "" {

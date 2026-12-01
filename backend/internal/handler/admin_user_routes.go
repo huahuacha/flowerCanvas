@@ -25,7 +25,7 @@ func registerAdminUserRoutes(r *gin.RouterGroup, svc *service.Service) {
 			return
 		}
 		users, err := svc.AdminUsers(user, service.AdminListQuery{
-			Keyword: c.Query("keyword"), Type: c.Query("role"), Status: c.Query("status"), Group: c.Query("group"),
+			Keyword: c.Query("keyword"), Type: c.Query("role"), Status: c.Query("status"), Group: c.Query("group"), Team: c.Query("team"),
 			Page: page, Limit: limit,
 		})
 		if err != nil {

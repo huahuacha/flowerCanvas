@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App, Button, Input, Select, Tag } from "antd";
+import { Alert, App, Button, Input, Select } from "antd";
 import { ArrowRight, Building2, Plus, UserPlus, Users } from "lucide-react";
 import { Link, Outlet, useNavigate, useParams, useSearchParams } from "react-router";
 import { WorkspacePage, PageHeader } from "@/components/layout/workspace-page";
 import { openTeamInvitations } from "@/components/layout/team-invitation-center";
+import { StatusBadge } from "@/components/ui/base/badges";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { teamKeys } from "@/lib/team-query-keys";
 import { createTeam, createTeamGroup, getTeam, listTeams } from "@/services/api/teams";
@@ -75,7 +76,7 @@ export default function TeamsPage() {
                                         <Building2 aria-hidden />
                                     </span>
                                     <h2 className="min-w-0 flex-1 truncate font-semibold">{team.name}</h2>
-                                    <Tag>{team.role === "owner" ? "所有者" : "成员"}</Tag>
+                                    <StatusBadge variant="filled" label={team.role === "owner" ? "所有者" : "成员"} />
                                     <ArrowRight className="size-4" aria-hidden />
                                 </Link>
                                 <ul className="ml-4 border-l border-border pl-3">

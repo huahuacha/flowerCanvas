@@ -30,6 +30,7 @@ const { createRoot } = await import("react-dom/client");
 const { ConfigProvider } = await import("antd");
 const { CanvasImagePreview } = await import("../src/components/canvas/canvas-image-preview");
 const { CanvasViewport } = await import("../src/components/canvas/canvas-viewport");
+const { AssetImageZoom } = await import("../src/pages/assets/asset-library-panels");
 
 afterAll(() => {
     dom.happyDOM.abort();
@@ -41,6 +42,48 @@ afterAll(() => {
 
 const portrait = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"/>');
 const landscape = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300"/>');
+
+test("素材档案放大后仍可点击工具栏打开大图", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+        await act(async () => {
+            root.render(
+                <ConfigProvider theme={{ token: { motion: false } }}>
+                    <AssetImageZoom
+                        asset={{ id: "preview", kind: "image", title: "参考图预览", coverUrl: landscape, createdAt: "2026-11-30", updatedAt: "2026-11-30", data: { dataUrl: landscape, width: 600, height: 300, bytes: 100, mimeType: "image/svg+xml" } }}
+                    />
+                </ConfigProvider>,
+            );
+        });
+        const viewer = host.querySelector<HTMLElement>(".asset-zoom-viewer")!;
+        let captured = false;
+        viewer.setPointerCapture = () => {
+            captured = true;
+        };
+        await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="放大"]')!.click());
+        const magnification = host.querySelector<HTMLButtonElement>('button[aria-label="恢复适应"]')!;
+        expect(magnification.textContent).toBe("125%");
+
+        const expand = host.querySelector<HTMLButtonElement>(".asset-zoom-controls button:last-child")!;
+        await act(async () => {
+            expand.dispatchEvent(new dom.PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1 }) as unknown as Event);
+            expand.dispatchEvent(new dom.PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }) as unknown as Event);
+            expand.click();
+        });
+        expect(captured).toBe(false);
+        expect(document.querySelector('.canvas-image-preview-modal img[alt="参考图预览"]')).not.toBeNull();
+        expect(magnification.textContent).toBe("125%");
+
+        await act(async () => document.querySelector<HTMLButtonElement>(".canvas-image-preview-modal .ant-modal-close")!.click());
+        expect(document.querySelector(".canvas-image-preview-modal")).toBeNull();
+        expect(magnification.textContent).toBe("125%");
+    } finally {
+        await act(async () => root.unmount());
+        host.remove();
+    }
+});
 
 async function fixture(initialSource = portrait) {
     const host = document.createElement("div");

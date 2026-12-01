@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { listAdminTeams } from "@/services/api/teams";
 import { App, Button, Dropdown } from "antd";
 import { Checkbox } from "@/pages/admin/ui/controls";
 import { Ban, Crown, Search, Settings2, UserPlus } from "lucide-react";
@@ -25,6 +27,7 @@ const allColumnKeys = userColumnOptions.map((item) => item.key);
 
 export default function UsersPanel({ onUserChanged }: { onUserChanged?: (user: LocalUser) => void }) {
     const actor = useUserStore((state) => state.user);
+    const teams = useQuery({ queryKey: ["admin-teams", actor?.id], queryFn: ({ signal }) => listAdminTeams(signal), enabled: Boolean(actor?.id) });
     const { message, modal } = App.useApp();
     const { state, update } = useTableUrlState();
     const debouncedFilter = useDebouncedValue(state.filter);
@@ -51,7 +54,7 @@ export default function UsersPanel({ onUserChanged }: { onUserChanged?: (user: L
         }
     });
     const requestSequence = useRef(0);
-    const hasFilters = Boolean(state.filter || state.role !== "all" || state.status !== "all" || state.group !== "all");
+    const hasFilters = Boolean(state.filter || state.role !== "all" || state.status !== "all" || state.group !== "all" || state.team !== "all");
     const detailIndex = detailUserId ? users.findIndex((user) => user.id === detailUserId) : -1;
     const previousUserId = detailIndex > 0 ? users[detailIndex - 1]?.id : undefined;
     const nextUserId = detailIndex >= 0 && detailIndex < users.length - 1 ? users[detailIndex + 1]?.id : undefined;
@@ -77,6 +80,7 @@ export default function UsersPanel({ onUserChanged }: { onUserChanged?: (user: L
             role: state.role === "all" ? undefined : state.role,
             status: state.status === "all" ? undefined : state.status,
             group: state.group === "all" ? undefined : state.group,
+            team: state.team === "all" ? undefined : state.team,
             page: state.page,
             pageSize: state.pageSize,
         })
@@ -96,7 +100,7 @@ export default function UsersPanel({ onUserChanged }: { onUserChanged?: (user: L
             .finally(() => {
                 if (sequence === requestSequence.current) setLoading(false);
             });
-    }, [debouncedFilter, message, retry, state.group, state.page, state.pageSize, state.role, state.status, update]);
+    }, [debouncedFilter, message, retry, state.group, state.page, state.pageSize, state.role, state.status, state.team, update]);
 
     const replaceUser = useCallback(
         (nextUser: LocalUser) => {
@@ -154,7 +158,7 @@ export default function UsersPanel({ onUserChanged }: { onUserChanged?: (user: L
         [actor?.id, groups, toggleStatus, visibleColumns],
     );
 
-    const resetFilters = () => update({ filter: "", role: "all", status: "all", group: "all", page: 1 });
+    const resetFilters = () => update({ filter: "", role: "all", status: "all", group: "all", team: "all", page: 1 });
 
     const bulkDisable = () => {
         modal.confirm({
@@ -220,6 +224,13 @@ export default function UsersPanel({ onUserChanged }: { onUserChanged?: (user: L
                                 { value: "disabled", label: "已停用" },
                             ]}
                             onChange={(status) => update({ status, page: 1 })}
+                        />
+                        <Select
+                            aria-label="筛选所属团队"
+                            className="w-36"
+                            value={state.team}
+                            options={[{ value: "all", label: "全部用户（团队）" }, { value: "any", label: "有团队" }, { value: "none", label: "无团队" }, ...(teams.data?.teams ?? []).map((team) => ({ value: team.id, label: team.name }))]}
+                            onChange={(team) => update({ team, page: 1 })}
                         />
                         <Select
                             aria-label="筛选用户分组"
