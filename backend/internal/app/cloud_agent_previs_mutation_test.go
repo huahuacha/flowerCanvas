@@ -372,6 +372,79 @@ func TestCloudAgentPrevisPatchRepairsLegacySceneWithoutWorkstation(t *testing.T)
 	}
 }
 
+func TestCloudAgentPrevisSceneCreateSurvivesUnrelatedCanvasSave(t *testing.T) {
+	s, canvas := previsMutationFixture(t)
+	read := previsMutationCall(t, "read", "previs_scene_read", map[string]any{})
+	catalog, err := cloudAgentPrevisSceneRead(s.repo, "user", canvas.ID, read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalogFields := catalog.(map[string]any)
+	snapshot, _ := catalogFields["sceneCatalogHash"].(string)
+	if snapshot == "" {
+		snapshot = catalogFields["canvasSnapshotHash"].(string)
+	}
+	args := map[string]any{
+		"canvasSnapshotHash": snapshot,
+		"sceneId":            "new-scene", "title": "场景", "templateId": "empty",
+	}
+
+	doc, err := creationDocument(canvas.PayloadJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc["nodes"] = append(creationMaps(doc["nodes"]),
+		map[string]any{"id": "unrelated", "type": "text"},
+		map[string]any{"id": cloudAgentPrevisWorkstationNodeID("existing"), "type": "video"},
+	)
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := canvas.PayloadJSON
+	canvas.PayloadJSON = string(raw)
+	if err := saveCreationCanvasWithHistory(s.repo, canvas, previous); err != nil {
+		t.Fatal(err)
+	}
+
+	policy, err := s.RuntimePolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	create := previsMutationCall(t, "create", "previs_scene_create", args)
+	if _, err := applyCloudAgentPrevisMutation(s.repo, "user", canvas.ID, create, policy); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := s.repo.CanvasProjectForUser("user", canvas.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := mustCreationDocument(t, stored.PayloadJSON)
+	if cloudAgentNodeHash(saved, "unrelated") == "" {
+		t.Fatal("unrelated node was lost")
+	}
+
+	args["sceneId"] = "another-scene"
+	stale := previsMutationCall(t, "stale", "previs_scene_create", args)
+	_, err = prepareCloudAgentPrevisSceneCreate(s.repo, "user", canvas.ID, stale)
+	var fieldErr *cloudAgentFieldArgumentError
+	if !errors.As(err, &fieldErr) || fieldErr.Issue != "stale_snapshot" {
+		t.Fatalf("changed scene catalog should conflict, got %v", err)
+	}
+
+	args["sceneId"] = "existing"
+	catalog, err = cloudAgentPrevisSceneRead(s.repo, "user", canvas.ID, read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args["canvasSnapshotHash"] = catalog.(map[string]any)["sceneCatalogHash"]
+	reuse := previsMutationCall(t, "reuse", "previs_scene_create", args)
+	_, err = prepareCloudAgentPrevisSceneCreate(s.repo, "user", canvas.ID, reuse)
+	if !errors.As(err, &fieldErr) || fieldErr.Field != "canvasSnapshotHash" || fieldErr.Issue != "invalid_value" {
+		t.Fatalf("reusing an existing node should require a full canvas snapshot, got %v", err)
+	}
+}
+
 func TestCloudAgentPrevisRejectsStaleSnapshotsAndCrossUserCanvas(t *testing.T) {
 	s, canvas := previsMutationFixture(t)
 	doc, err := creationDocument(canvas.PayloadJSON)

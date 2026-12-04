@@ -99,10 +99,11 @@ func cloudAgentPrevisSceneRead(repo *repository.Repository, userID, canvasID str
 		return map[string]any{
 			"canvasId":           canvasID,
 			"canvasSnapshotHash": cloudAgentCanvasHash(doc),
+			"sceneCatalogHash":   cloudAgentPrevisSceneCatalogHash(canvasID, doc),
 			"scenes":             items,
 			"count":              len(items),
 			"manual":             cloudAgentPrevisManualGuide(),
-			"guidance":           "第一次操作世界引擎先用 manual=rules 读行为规范，再按任务读 manual 里对应主题。先用返回的 sceneId 读取一个场景，再使用 shotId 进行布局或预演。创建场景时把 canvasSnapshotHash 原样传回。",
+			"guidance":           "第一次操作世界引擎先用 manual=rules 读行为规范，再按任务读 manual 里对应主题。先用返回的 sceneId 读取一个场景，再使用 shotId 进行布局或预演。创建场景并自动新建工作站时，将 sceneCatalogHash 原样填入创建工具的 canvasSnapshotHash 参数；绑定已有工作站时使用 canvasSnapshotHash。",
 		}, nil
 	}
 

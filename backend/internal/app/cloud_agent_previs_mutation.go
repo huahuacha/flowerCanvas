@@ -157,7 +157,7 @@ func cloudAgentPrevisSceneCreateSchema() map[string]any {
 	return map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"canvasSnapshotHash": map[string]any{"type": "string", "description": "previs_scene_read 场景目录返回的 canvasSnapshotHash；创建前画布必须未变化"},
+			"canvasSnapshotHash": map[string]any{"type": "string", "description": "取自 previs_scene_read 场景目录。省略 nodeId 自动新建工作站时用 sceneCatalogHash；绑定已有节点时用 canvasSnapshotHash。"},
 			"sceneId":            map[string]any{"type": "string", "maxLength": 80, "description": "新的稳定场景 ID"},
 			"title":              map[string]any{"type": "string", "maxLength": cloudAgentPrevisTextLimit, "description": "场景标题"},
 			"templateId":         map[string]any{"type": "string", "enum": []string{"empty", "monologue", "dialogue", "blocking", "product", "action_chase", "interior", "crowd"}, "description": "模板：empty/monologue/dialogue/blocking/product/action_chase/interior/crowd"},
@@ -1021,6 +1021,10 @@ func cloudAgentPrevisEnsureWorkstationNode(doc map[string]any, scene map[string]
 	return stringValue(bound["id"]), shotID, created, nil
 }
 
+func cloudAgentPrevisSceneCatalogHash(canvasID string, doc map[string]any) string {
+	return creationHash(map[string]any{"canvasId": canvasID, "scenes": creationMaps(doc["previsScenes"])})
+}
+
 func prepareCloudAgentPrevisSceneCreate(repo *repository.Repository, userID, canvasID string, call cloudAgentCall) (*cloudAgentPrevisMutationPlan, error) {
 	var args cloudAgentPrevisSceneCreateArgs
 	if err := decodeCloudAgentJSONObject(call.Function.Arguments, &args); err != nil {
@@ -1047,7 +1051,8 @@ func prepareCloudAgentPrevisSceneCreate(repo *repository.Repository, userID, can
 		return nil, err
 	}
 	beforeHash := cloudAgentCanvasHash(doc)
-	if beforeHash != args.CanvasSnapshotHash {
+	catalogOnly := beforeHash != args.CanvasSnapshotHash
+	if catalogOnly && (args.NodeID != "" || cloudAgentPrevisSceneCatalogHash(canvasID, doc) != args.CanvasSnapshotHash) {
 		return nil, &cloudAgentFieldArgumentError{error: &cloudAgentArgumentError{creationConflict("画布已变化，本次未创建场景；请重新读取场景目录")}, Field: "canvasSnapshotHash", Issue: "stale_snapshot"}
 	}
 	scenes := creationMaps(doc["previsScenes"])
@@ -1066,9 +1071,12 @@ func prepareCloudAgentPrevisSceneCreate(repo *repository.Repository, userID, can
 		return nil, err
 	}
 	doc["previsScenes"] = scenes
-	nodeID, shotID, _, err := cloudAgentPrevisEnsureWorkstationNode(doc, scene, args.NodeID, args.NodeTitle)
+	nodeID, shotID, created, err := cloudAgentPrevisEnsureWorkstationNode(doc, scene, args.NodeID, args.NodeTitle)
 	if err != nil {
 		return nil, err
+	}
+	if catalogOnly && !created {
+		return nil, cloudAgentFieldError("canvasSnapshotHash", "invalid_value", "绑定已有工作站须使用场景目录返回的 canvasSnapshotHash")
 	}
 	details := []string{"创建受控白模场景", "模板：" + args.TemplateID, "绑定世界引擎视频工作站：" + nodeID}
 	return &cloudAgentPrevisMutationPlan{Canvas: canvas, Document: doc, BeforeJSON: canvas.PayloadJSON, BeforeSnapshotHash: beforeHash, AfterSnapshotHash: cloudAgentCanvasHash(doc), ResultSnapshotHash: creationHash(scene), Operation: "previs_scene_create", SceneID: args.SceneID, NodeID: nodeID, ShotID: shotID, Preview: cloudAgentPrevisMutationApprovalPreview("previs_scene_create", args.SceneID, args.Title, details)}, nil

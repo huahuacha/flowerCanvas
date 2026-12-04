@@ -274,7 +274,7 @@
   },
   {
     "function": {
-      "description": "读取世界引擎场景摘要；无 sceneId 返回目录和 canvasSnapshotHash，有则返回场景与 snapshotHash。includeTransforms=true 返回坐标；不返回 URL/storage key。",
+      "description": "读取世界引擎场景摘要；无 sceneId 返回目录及创建所需哈希，有则返回场景与 snapshotHash。includeTransforms=true 返回坐标；不返回 URL/storage key。",
       "name": "previs_scene_read",
       "parameters": {
         "additionalProperties": false,
